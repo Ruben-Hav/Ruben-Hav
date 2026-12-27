@@ -1,0 +1,30 @@
+name: Update drives
+
+on:
+  schedule:
+    - cron: "23 5 * * *" # every day, 05:23 UTC
+  workflow_dispatch: # adds a "Run workflow" button
+  push:
+    branches: [main]
+    paths: [order.txt, ".github/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 .github/drives.py
+        env:
+          # The built-in token. It cannot read your private repositories.
+          GH_TOKEN: ${{ github.token }}
+      - name: Commit if something changed
+        run: |
+          git add README.md drives
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update drives"
+          git push
