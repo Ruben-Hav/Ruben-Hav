@@ -1,2 +1,5 @@
 # One repo per line, shown in this order. For someone else's repo, use owner/repo.
 # Your repos that aren't listed come after these, newest first.
+Protonscale
+NearDisk
+SteadySync
