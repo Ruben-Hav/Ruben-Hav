@@ -147,24 +147,27 @@ def row(d):
             + f'<br>{escape(shorten(d["about"], 100, placeholder="…"), quote=False)}</td></tr>')
 
 
-def table(drives, month):
+def table(drives, scanned):
     """The window. It can't contain blank lines, because those end the table in markdown."""
     home = f"https://github.com/{USER}?tab=repositories"
     count = f"{len(drives)} item{'' if len(drives) == 1 else 's'}"
+    # GitHub shows this as "3 hours ago". Apps that don't know the tag show the text inside it.
+    ago = (f'<relative-time datetime="{scanned:%Y-%m-%dT%H:%M:%SZ}">'
+           f'{scanned.day} {scanned:%B %Y, %H:%M} UTC</relative-time>')
     return "\n".join([
         "<table>",
         f'<tr><th align="left" width="820">{picture(home, "buttons.svg", "right")}'
         f'{picture(home, "pc.svg", "absmiddle")} This PC / My Projects</th></tr>',
         *map(row, drives),
-        f"<tr><td><sub>{count}, scanned {month}</sub></td></tr>",
+        f"<tr><td><sub>{count}, scanned {ago}</sub></td></tr>",
         "</table>",
     ])
 
 
-def build(drives, root, month):
+def build(drives, root, scanned):
     readme, folder = root / "README.md", root / "drives"
     start, end = "<!-- drives:start -->", "<!-- drives:end -->"
-    block = f"{start}\n\n{table(drives, month)}\n\n{end}"
+    block = f"{start}\n\n{table(drives, scanned)}\n\n{end}"
     text, hits = re.subn(f"{start}.*?{end}", lambda _: block, readme.read_text(encoding="utf-8"), flags=re.S)
     if hits != 1:
         raise SystemExit(f"README.md needs exactly one {start} ... {end} block")
@@ -187,7 +190,7 @@ def main():
         if not repo or repo["visibility"] != "PUBLIC":
             print(f"Skipped {full_name}: not found, or not public")
     drives = to_drives(mine, listed)
-    build(drives, ROOT, datetime.now(timezone.utc).strftime("%B %Y"))
+    build(drives, ROOT, datetime.now(timezone.utc))
     print("\n".join(f"{d['letter']}: {d['name']}" for d in drives))
 
 
