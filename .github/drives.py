@@ -23,7 +23,7 @@ query {
   %s
 }
 fragment drive on Repository {
-  name nameWithOwner description url visibility isArchived
+  name nameWithOwner description url visibility isArchived stargazerCount
   languages(first: 5, orderBy: {field: SIZE, direction: DESC}) {
     totalSize
     edges { size node { name color } }
@@ -46,8 +46,12 @@ PC = """<svg xmlns="http://www.w3.org/2000/svg" width="20" height="18">
 <path d="M5.5 17h9M10 13v4" stroke="#2f9be6" stroke-width="1.8"/>
 </svg>
 """
-BUTTONS = """<svg xmlns="http://www.w3.org/2000/svg" width="88" height="24" fill="none" stroke="#8b949e" stroke-width="1.2">
-<path d="M4 12h10"/><rect x="39" y="7" width="10" height="10" rx="1.5"/><path d="M74 7l10 10m0-10L74 17"/>
+BUTTONS = """<svg xmlns="http://www.w3.org/2000/svg" width="64" height="24" fill="none" stroke="#8b949e" stroke-width="1.2">
+<path d="M1 12h10"/><rect x="27" y="7" width="10" height="10" rx="1.5"/><path d="M53 7l10 10m0-10L53 17"/>
+</svg>
+"""
+STAR = """<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="#8b949e">
+<path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Zm0 2.445L6.615 5.5a.75.75 0 0 1-.564.41l-3.097.45 2.24 2.184a.75.75 0 0 1 .216.664l-.528 3.084 2.769-1.456a.75.75 0 0 1 .698 0l2.77 1.456-.53-3.084a.75.75 0 0 1 .216-.664l2.24-2.183-3.096-.45a.75.75 0 0 1-.564-.41L8 2.694Z"/>
 </svg>
 """
 
@@ -98,7 +102,7 @@ def to_drives(mine, listed):
         full_name, total = repo["nameWithOwner"], repo["languages"]["totalSize"]
         drives.setdefault(full_name, dict(
             letter=letters[full_name], name=full_name.removeprefix(f"{USER}/"), url=repo["url"],
-            image=f"{full_name}.svg", about=repo["description"] or "",
+            image=f"{full_name}.svg", about=repo["description"] or "", stars=repo["stargazerCount"],
             langs=[(e["node"]["name"], e["size"] / total, e["node"]["color"] or "#888888")
                    for e in repo["languages"]["edges"]] if total else []))
     return list(drives.values())
@@ -127,10 +131,18 @@ def picture(url, image, align):
     return f'<a href="{url}"><img src="{IMAGES}/{image}" align="{align}" alt=""></a>'
 
 
+def short(count):
+    """Large numbers the way GitHub writes them: 1.2k, 107k."""
+    if count < 1000:
+        return str(count)
+    return f"{count / 1000:.{1 if count < 100_000 else 0}f}".removesuffix(".0") + "k"
+
+
 def row(d):
     tags = [f"{name} {share:.0%}" for name, share, _ in d["langs"][:2] if share >= 0.01] or ["No code"]
+    stars = f'&nbsp; {picture(d["url"] + "/stargazers", "star.svg", "absmiddle")} {short(d["stars"])}' if d["stars"] else ""
     return (f'<tr><td>{picture(d["url"], "drive.svg", "left")}'
-            f'<b><a href="{d["url"]}">{d["name"]}</a></b> ({d["letter"]}:)<br>'
+            f'<b><a href="{d["url"]}">{d["name"]}</a></b> ({d["letter"]}:){stars}<br>'
             f'{picture(d["url"], d["image"], "absmiddle")} ' + " ".join(f"<kbd>{tag}</kbd>" for tag in tags)
             + f'<br>{escape(shorten(d["about"], 100, placeholder="…"), quote=False)}</td></tr>')
 
@@ -142,7 +154,7 @@ def table(drives, month):
     return "\n".join([
         "<table>",
         f'<tr><th align="left" width="820">{picture(home, "buttons.svg", "right")}'
-        f'{picture(home, "pc.svg", "absmiddle")} This PC</th></tr>',
+        f'{picture(home, "pc.svg", "absmiddle")} This PC / My Projects</th></tr>',
         *map(row, drives),
         f"<tr><td><sub>{count}, scanned {month}</sub></td></tr>",
         "</table>",
@@ -157,7 +169,8 @@ def build(drives, root, month):
     if hits != 1:
         raise SystemExit(f"README.md needs exactly one {start} ... {end} block")
 
-    images = {"drive.svg": DRIVE, "pc.svg": PC, "buttons.svg": BUTTONS, **{d["image"]: bar(d["langs"]) for d in drives}}
+    images = {"drive.svg": DRIVE, "pc.svg": PC, "buttons.svg": BUTTONS, "star.svg": STAR,
+              **{d["image"]: bar(d["langs"]) for d in drives}}
     for old in folder.rglob("*.svg"):
         if old.relative_to(folder).as_posix() not in images:
             old.unlink()
