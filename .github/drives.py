@@ -140,7 +140,7 @@ def short(count):
 
 def row(d):
     tags = [f"{name} {share:.0%}" for name, share, _ in d["langs"][:2] if share >= 0.01] or ["No code"]
-    stars = f'&nbsp; {picture(d["url"] + "/stargazers", "star.svg", "absmiddle")} {short(d["stars"])}' if d["stars"] else ""
+    stars = f'&nbsp; {picture(d["url"], "star.svg", "absmiddle")} {short(d["stars"])}' if d["stars"] else ""
     return (f'<tr><td>{picture(d["url"], "drive.svg", "left")}'
             f'<b><a href="{d["url"]}">{d["name"]}</a></b> ({d["letter"]}:){stars}<br>'
             f'{picture(d["url"], d["image"], "absmiddle")} ' + " ".join(f"<kbd>{tag}</kbd>" for tag in tags)
